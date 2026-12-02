@@ -39,11 +39,19 @@ static List<FighterConfig> DeserializeFightersList()
 }
 var fighters = DeserializeFightersList().Select(c => new Fighter(c.HitPoints, c.Damage, c.Defense, c.CritChance, c.Name)).ToList();
 
-await Arena.Test(Arena.BattleRoyale, fighters, 1, delayMs);
+using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+try
+{
 
+    await Arena.BattleRoyale(fighters, delayMs, cts.Token);
+}
+catch
+{
+    AnsiConsole.MarkupLine("[bold red]TIME'S UP! THE BATTLE HAS BEEN STOPPED[/].");
+}
 public static class Arena
 {
-    public static async Task BattleRoyale(List<Fighter> fighters, int delay)
+    public static async Task BattleRoyale(List<Fighter> fighters, int delay, CancellationToken ct = default)
     {
         // Вступление: заголовок, представление и запись всех бойцов в очередь
         using var logger = new StreamWriter("battle_log.txt", append: true);
@@ -68,6 +76,7 @@ public static class Arena
         // Основной цикл боя
         while (fightersQueue.Count(f => f is Fighter && f.IsAlive) > 1)
         {
+            ct.ThrowIfCancellationRequested();
             for (int i = 0; i < fightersQueue.Count; i++)
             {
                 IDamageable fighter = fightersQueue.Dequeue();
@@ -92,7 +101,7 @@ public static class Arena
                 DrawHealthBar(fighter);
             }
 
-            await Task.Delay(delay);
+            await Task.Delay(delay, ct);
             Console.Clear();
         }
 
